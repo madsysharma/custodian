@@ -52,6 +52,23 @@ _JS_SETUP_PROBLEMS = (
 # A crash shows as "TypeError: x is not a function" (Vitest, Jest) or, in node:test's TAP
 # output, as a line reading "name: 'TypeError'".
 _JS_CRASH = re.compile(r"^\s*(?:name: ')?(TypeError|ReferenceError|RangeError)(?:'|: )", re.MULTILINE)
+# Not every runner prints the error's type. Node 20's TAP output, for example, shows only
+# "error: 'clamp.nope is not a function'". These are the standard JavaScript engine messages
+# for each kind of crash, so the type can be recognized from the message alone.
+_JS_CRASH_MESSAGES = (
+    ("is not a function", "TypeError"),
+    ("is not a constructor", "TypeError"),
+    ("is not iterable", "TypeError"),
+    ("Cannot read properties of", "TypeError"),
+    ("Cannot set properties of", "TypeError"),
+    ("Cannot destructure", "TypeError"),
+    ("is not defined", "ReferenceError"),
+    ("before initialization", "ReferenceError"),
+    ("Maximum call stack size exceeded", "RangeError"),
+    ("Invalid array length", "RangeError"),
+)
+# node:test marks a test that threw anything other than an assertion error this way.
+_NODE_TEST_CODE_FAILURE = "failureType: 'testCodeFailure'"
 _JS_ASSERTION = ("AssertionError", "Expected:", "expect(", "ERR_ASSERTION")
 
 
@@ -123,6 +140,11 @@ def _classify_js(output: str) -> Verdict:
     crash = _JS_CRASH.search(output)
     if crash:
         return Verdict(False, f"The test crashed with a {crash.group(1)} instead of failing an assertion")
+    for message, kind in _JS_CRASH_MESSAGES:
+        if message in output:
+            return Verdict(False, f"The test crashed with a {kind} ({message}) instead of failing an assertion")
+    if _NODE_TEST_CODE_FAILURE in output and "ERR_ASSERTION" not in output:
+        return Verdict(False, "The test crashed with an error instead of failing an assertion")
     if any(marker in output for marker in _JS_ASSERTION):
         return Verdict(True, "assertion failure found in the test output")
     return Verdict(False, "No assertion failure found in the output, so the failure could not be confirmed")

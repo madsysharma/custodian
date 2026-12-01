@@ -51,6 +51,40 @@ def test_js_classification():
     assert not classify("No test files found, exiting with code 1", False, is_js=True).is_assertion_failure
 
 
+# node:test output from Node 20, which does not print the error's type for crashes.
+NODE20_CRASH = """not ok 1 - upper
+  ---
+  duration_ms: 0.71
+  failureType: 'testCodeFailure'
+  error: 'clamp.nope is not a function'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    TestContext.<anonymous> (file:///repo/src/clamp.test.mjs:3:29)
+  ..."""
+NODE20_ASSERTION = """not ok 1 - upper
+  ---
+  duration_ms: 0.80
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    9 !== 5
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  ..."""
+NODE20_UNKNOWN_THROW = NODE20_CRASH.replace("clamp.nope is not a function", "boom")
+
+
+def test_crashes_are_recognized_without_the_error_type():
+    crash = classify(NODE20_CRASH, False, is_js=True)
+    assert not crash.is_assertion_failure and "TypeError" in crash.reason
+    assert classify(NODE20_ASSERTION, False, is_js=True).is_assertion_failure
+    assert not classify(NODE20_UNKNOWN_THROW, False, is_js=True).is_assertion_failure
+    reference = classify("Error: hi is not defined", False, is_js=True)
+    assert "ReferenceError" in reference.reason
+
+
 def test_js_test_file_names(tmp_path):
     ws = RepoWorkspace(tmp_path)
     for name in ("src/a.test.ts", "src/a.spec.jsx", "src/a.test.mjs", "src/a.test.cts", "__tests__/a.js"):
