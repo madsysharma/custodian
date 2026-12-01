@@ -155,7 +155,8 @@ def sandbox_tools(
         ),
         Tool(
             "run_tests",
-            "Run an allow-listed test command in the sandbox, e.g. 'pytest tests/test_bug.py -x -q'.",
+            "Run an allow-listed test command in the sandbox, e.g. 'pytest tests/test_bug.py -x -q' "
+            "or 'npx vitest run src/clamp.test.ts'.",
             _obj({"command": {"type": "string"}}, ["command"]),
             run_tests,
         ),

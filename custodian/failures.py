@@ -10,7 +10,10 @@ differently, so each runner gets its own check:
   "FAILED tests/test_x.py::test_y - NameError: name 'z' is not defined" (a crash).
 * unittest and Django's runtests.py: the final line reads "FAILED (failures=1)" for assertions
   and "FAILED (errors=1)" for crashes.
-* Anything else (for example Jest or Vitest): best effort, by looking for assertion messages.
+* JavaScript runners (npm test, Vitest, Jest, node --test): the run must show an assertion
+  message (such as Vitest's "AssertionError: expected 9 to be 5" or Jest's "Expected: 5"), and
+  no crash such as "TypeError: x is not a function" or setup problem such as "Cannot find module".
+* Anything else: best effort, by looking for assertion messages.
 """
 
 from __future__ import annotations
@@ -34,9 +37,41 @@ class Verdict:
     reason: str
 
 
-def classify(output: str, is_pytest: bool) -> Verdict:
+JS_RUNNERS = {"npm", "npx", "pnpm", "yarn", "node", "bun", "vitest", "jest"}
+_JS_SETUP_PROBLEMS = (
+    "Cannot find module",
+    "ERR_MODULE_NOT_FOUND",
+    "Failed to load url",
+    "Failed to resolve import",
+    "No test files found",
+    "No tests found",
+    "Transform failed",
+    "Could not find '",
+    "SyntaxError",
+)
+# A crash shows as "TypeError: x is not a function" (Vitest, Jest) or, in node:test's TAP
+# output, as a line reading "name: 'TypeError'".
+_JS_CRASH = re.compile(r"^\s*(?:name: ')?(TypeError|ReferenceError|RangeError)(?:'|: )", re.MULTILINE)
+_JS_ASSERTION = ("AssertionError", "Expected:", "expect(", "ERR_ASSERTION")
+
+
+def runner_kind(argv: list[str]) -> str:
+    """Classify a test command as "pytest", "js", or "other" from its program name."""
+    if "pytest" in argv:
+        return "pytest"
+    # Split on both separators, since a resolved Windows path ends in something like \npm.cmd.
+    program = re.split(r"[\\/]", argv[0])[-1].lower() if argv else ""
+    program = program.removesuffix(".cmd").removesuffix(".exe")
+    if program in JS_RUNNERS or any(token in {"vitest", "jest"} for token in argv):
+        return "js"
+    return "other"
+
+
+def classify(output: str, is_pytest: bool, is_js: bool = False) -> Verdict:
     if is_pytest:
         return _classify_pytest(output)
+    if is_js:
+        return _classify_js(output)
     if _UNITTEST_SUMMARY.search(output):
         return _classify_unittest(output)
     return _classify_generic(output)
@@ -79,6 +114,18 @@ def _classify_unittest(output: str) -> Verdict:
     if not failures:
         return Verdict(False, f"The run failed without any assertion failures ({summary})")
     return Verdict(True, f"{failures} assertion failure(s)")
+
+
+def _classify_js(output: str) -> Verdict:
+    for marker in _JS_SETUP_PROBLEMS:
+        if marker in output:
+            return Verdict(False, f"The test run hit a setup problem ({marker}), so the test never really ran")
+    crash = _JS_CRASH.search(output)
+    if crash:
+        return Verdict(False, f"The test crashed with a {crash.group(1)} instead of failing an assertion")
+    if any(marker in output for marker in _JS_ASSERTION):
+        return Verdict(True, "assertion failure found in the test output")
+    return Verdict(False, "No assertion failure found in the output, so the failure could not be confirmed")
 
 
 def _classify_generic(output: str) -> Verdict:

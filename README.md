@@ -85,7 +85,8 @@ All code submitted to the hackathon was written during the building period (Octo
 
 These implement the stretch goals listed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-- **Modal Sandboxes:** set `CUST_SANDBOX=modal` to run reproduction tests in an isolated Modal Sandbox with networking blocked, instead of on your machine. Install the extra with `pip install -e ".[modal]"`, run `modal setup` once, and list the commands that install the project in `CUST_SANDBOX_SETUP` (for example `pip install -e .`). They run once while the sandbox image is built, and Modal reuses the image afterwards.
+- **Modal Sandboxes:** set `CUST_SANDBOX=modal` to run reproduction tests in an isolated Modal Sandbox with networking blocked, instead of on your machine. Install the extra with `pip install -e ".[modal]"`, run `modal setup` once, and list the commands that install the project in `CUST_SANDBOX_SETUP` (for example `pip install -e .` or `apt-get update && apt-get install -y nodejs npm; npm ci`). They run once while the sandbox image is built, and Modal reuses the image afterwards.
+- **JavaScript repositories:** allow-list the project's runner, for example `CUST_ALLOWED_COMMANDS=npx vitest run;npm test;node --test`. The verifier recognizes Vitest, Jest and node:test output and rejects crashes and setup problems, just as it does for Python. Install the project's dependencies first (`npm ci`), either locally or through `CUST_SANDBOX_SETUP`.
 
 ## Safety notes
 
@@ -104,7 +105,7 @@ custodian/
   workspace.py      safe access to the local checkout
   sandbox.py        allow-listed test runner
   executors.py      where tests run: locally or in a Modal Sandbox
-  failures.py       tells assertion failures apart from crashes (pytest, unittest)
+  failures.py       tells assertion failures apart from crashes (pytest, unittest, JavaScript)
   images.py         downloads issue screenshots
   search.py         BM25 index for duplicate candidates
   evaluate.py       offline evaluation on past issues

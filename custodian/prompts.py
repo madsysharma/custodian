@@ -42,10 +42,13 @@ TASK: Try to reproduce the reported bug as a minimal FAILING automated test in t
    so it fails while the bug is present.
 3. Run it with run_tests, naming your test file in the command. For pytest, pass the file path. For a
    project with its own runner, such as Django's tests/runtests.py, pass the dotted module label
-   (tests/utils_tests/test_x.py becomes utils_tests.test_x). Iterate until the test fails for the
+   (tests/utils_tests/test_x.py becomes utils_tests.test_x). For JavaScript, name the file too, as in
+   "npx vitest run src/clamp.test.ts" or "npm test -- src/clamp.test.js", and copy the project's
+   existing test style (Vitest, Jest or node:test). Iterate until the test fails for the
    reason the issue describes. A test that fails because of an import error, a typo, or a missing fixture
    does NOT count as a reproduction; fix your test instead.
-4. If you cannot reproduce it, say so honestly. Never claim success you did not observe.
+4. If you cannot reproduce it, say so honestly. Never claim success you did not observe, and never
+   claim a reproduction if run_tests never actually ran your test.
 
 When done, reply with ONLY a JSON object:
 {

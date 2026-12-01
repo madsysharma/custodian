@@ -17,7 +17,7 @@ from . import prompts
 from .agent import Agent, AgentResult
 from .config import Settings
 from .executors import Executor, LocalExecutor, make_executor
-from .failures import PYTEST_VERIFY_FLAGS, classify
+from .failures import PYTEST_VERIFY_FLAGS, classify, runner_kind
 from .github_client import GitHub, Issue
 from .images import fetch_image_data_url
 from .jsonutil import extract_json
@@ -356,7 +356,8 @@ def verify_reproduction(
         warnings.append(f"Command rejected: {error}")
         return verified, warnings
 
-    is_pytest = "pytest" in argv
+    kind = runner_kind(argv)
+    is_pytest = kind == "pytest"
     # For pytest, force the short summary on so the failure type can always be read.
     rerun = f"{command} {' '.join(PYTEST_VERIFY_FLAGS)}" if is_pytest else command
     run = executor.run(rerun, ctx.settings.allowed_commands, ctx.settings.command_timeout)
@@ -364,10 +365,10 @@ def verify_reproduction(
         warnings.append(f"Re-run did not show a failure ({'timeout' if run.timed_out else f'exit {run.returncode}'})")
     elif is_pytest and run.returncode in PYTEST_NOT_A_FAILURE:
         warnings.append(f"pytest exit {run.returncode}: {PYTEST_NOT_A_FAILURE[run.returncode]}, not a real failure")
-    elif any(marker in run.output for marker in NOT_A_REAL_FAILURE):
+    elif kind != "js" and any(marker in run.output for marker in NOT_A_REAL_FAILURE):
         warnings.append("The test fails on an import or syntax error, which does not reproduce the bug")
     else:
-        verdict = classify(run.output, is_pytest)
+        verdict = classify(run.output, is_pytest, is_js=kind == "js")
         if verdict.is_assertion_failure:
             verified["reproduced"] = True
             verified["failure_excerpt"] = run.output[-1500:]

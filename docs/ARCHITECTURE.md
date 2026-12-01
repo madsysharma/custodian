@@ -41,7 +41,7 @@ Goals marked **Implemented** were added after the hackathon, on a separate branc
 
 1. **Implemented: Modal Sandboxes (`executors.py`).** The repository is uploaded into a sandbox image and the setup commands in `CUST_SANDBOX_SETUP` run once while the image is built. Files the agent wrote or edited are left out of the image so Modal can reuse it from its cache, and they are copied into the sandbox before every command instead. One sandbox runs per workflow, with networking blocked, and it is shut down when the workflow ends.
 2. Add a "suggested fix" workflow that proposes a patch as a draft pull request, gated by the reproduction test passing afterward.
-3. Support JavaScript repositories by allow-listing `npm test` and `npx vitest`.
+3. **Implemented: JavaScript repositories (`failures.py`, `sandbox.py`).** Vitest, Jest and node:test commands are recognized, and the verifier accepts only assertion failures, rejecting crashes such as `TypeError` and setup problems such as `Cannot find module`. Tests run with `CI=1` and no input, so runners that default to watch mode exit, and `npm.cmd` and `npx.cmd` are found on Windows.
 4. Accept voice bug reports, transcribed with Muse Voice Transcribe, for reporters who find it easier to describe a problem out loud.
 
 ## Ideas for later

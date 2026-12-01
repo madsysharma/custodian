@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,23 +53,35 @@ def parse_command(command: str, allowed: list[list[str]]) -> list[str]:
     return argv
 
 
-# Environment for every test run, locally and in a Modal Sandbox. A wide virtual terminal
-# stops pytest from cutting its summary lines short (for example "AssertionError" shortened
-# to "As..."), which the verifier relies on.
-TEST_ENV = {"COLUMNS": "400"}
+# Environment for every test run:
+# * COLUMNS: a wide virtual terminal stops pytest from cutting its summary lines short (for
+#   example "AssertionError" shortened to "As..."), which the verifier relies on.
+# * CI: JavaScript runners such as Vitest start in watch mode in an interactive terminal and
+#   would never exit; CI=1 makes them run once.
+TEST_ENV = {"COLUMNS": "400", "CI": "1", "FORCE_COLOR": "0", "NO_COLOR": "1"}
+
+
+def resolve_executable(argv: list[str]) -> list[str]:
+    """On Windows, npm and npx are npm.cmd and npx.cmd, which subprocess cannot find by name."""
+    if os.name == "nt":
+        found = shutil.which(argv[0])
+        if found:
+            return [found, *argv[1:]]
+    return argv
 
 
 def run_command(root: Path, command: str, allowed: list[list[str]], timeout: int) -> RunResult:
     argv = parse_command(command, allowed)
     try:
         proc = subprocess.run(
-            argv,
+            resolve_executable(argv),
             cwd=root,
             capture_output=True,
             text=True,
             timeout=timeout,
             check=False,
             env={**os.environ, **TEST_ENV},
+            stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired as error:
         partial = (error.stdout or "") if isinstance(error.stdout, str) else ""
